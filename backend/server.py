@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS resets(token TEXT PRIMARY KEY,user_id INTEGER,expires
   c.execute('CREATE INDEX IF NOT EXISTS slot_search ON slots(lot_id,start)')
   if os.getenv('DEMO','1')=='1' and not one(c,'SELECT id FROM users LIMIT 1'):
    for email,role,status,name in [('admin@demo.tn','Administrator','Active','Administrator'),('donor@demo.tn','Donor','Validated','Boulangerie Salma'),('beneficiary@demo.tn','Beneficiary','Active','Association Amal')]:
-    c.execute('INSERT INTO users(email,password,role,status,name,phone,area,address,type,hours,created,validated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',(email,pw('DemoPass123!'),role,status,name,'+216 70 000 000','Tunis','Rue du Lac, Tunis','Bakery' if role=='Donor' else 'Association','07:00–20:00',now(),now()))
+    c.execute('INSERT INTO users(email,password,role,status,name,phone,area,address,type,hours,created,validated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',(email,pw(os.environ['DEMO_PASSWORD'] if os.getenv('RENDER') else os.getenv('DEMO_PASSWORD', 'DemoPass123!')),role,status,name,'+216 70 000 000','Tunis','Rue du Lac, Tunis','Bakery' if role=='Donor' else 'Association','07:00–20:00',now(),now()))
    for desc,typ,n,allergens in [('Fresh baguettes and pastries','Bread',20,'Gluten, milk'),('Seasonal vegetable basket','Vegetables',12,'None declared'),('Fresh prepared meals','Meals',8,'Eggs')]:
     i=c.execute('INSERT INTO lots(donor_id,description,food_type,portions,allergens,cutoff,status,created) VALUES(2,?,?,?,?,?,?,?)',(desc,typ,n,allergens,now()+21600,'Available',now())).lastrowid;c.execute('INSERT INTO slots(lot_id,start,end) VALUES(?,?,?)',(i,now()+3600,now()+21600))
   if os.getenv('DEMO','1')=='1': seed_showcase(c)
@@ -63,7 +63,7 @@ def seed_showcase(c):
  for j,(key,role,status,name,area,typ) in enumerate(people):
   email=key+'@demo.tn'; existing=one(c,'SELECT id FROM users WHERE email=?',(email,))
   if existing: ids[key]=existing[0];continue
-  ids[key]=c.execute('INSERT INTO users(email,password,role,status,name,phone,area,address,type,hours,reason,suspended_until,created,validated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(email,pw('DemoPass123!'),role,status,name,'+216 00 000 000',area,'Demo collection point, '+area if role=='Donor' else '',typ,'07:00–20:00' if role=='Donor' else '', 'Please confirm establishment address' if status=='Rejected' else '',t+4*86400 if status=='Suspended' else 0,t-86400,t-43200 if status=='Validated' else None)).lastrowid
+  ids[key]=c.execute('INSERT INTO users(email,password,role,status,name,phone,area,address,type,hours,reason,suspended_until,created,validated) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(email,pw(os.environ['DEMO_PASSWORD'] if os.getenv('RENDER') else os.getenv('DEMO_PASSWORD', 'DemoPass123!')),role,status,name,'+216 00 000 000',area,'Demo collection point, '+area if role=='Donor' else '',typ,'07:00–20:00' if role=='Donor' else '', 'Please confirm establishment address' if status=='Rejected' else '',t+4*86400 if status=='Suspended' else 0,t-86400,t-43200 if status=='Validated' else None)).lastrowid
  def add(key,desc,typ,n,allergens,status='Available',offset=0,benef=None,rating=None):
   historical=status=='Collected'; start=t-7200 if historical else t+7200+offset; end=start+7200; cutoff=end
   lid=c.execute('INSERT INTO lots(donor_id,description,food_type,portions,allergens,cutoff,status,created) VALUES(?,?,?,?,?,?,?,?)',(ids[key],desc,typ,n,allergens,cutoff,status,t-86400 if historical else t)).lastrowid
@@ -292,3 +292,6 @@ def reset(d:dict):
   c.execute('UPDATE users SET password=?,failed=0,locked_until=0 WHERE id=?',(pw(password),r['user_id']));c.execute('DELETE FROM resets WHERE user_id=?',(r['user_id'],));c.execute('DELETE FROM sessions WHERE user_id=?',(r['user_id'],))
  return {'ok':True}
 app.mount('/',StaticFiles(directory=ROOT/'frontend',html=True),name='frontend')
+
+
+
